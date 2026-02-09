@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signal by Fluidify — La Chirurgie Patrimoniale</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            black: '#0A0A0A',
+                            dark: '#111111',
+                            card: '#161616',
+                            border: '#222222',
+                            accent: '#3B82F6', // Bleu signal
+                            success: '#10B981',
+                            warning: '#F59E0B'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'scan': 'scan 4s linear infinite',
+                        'radar-spin': 'radarSpin 10s linear infinite', // Plus lent
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        },
+                        scan: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100%)' }
+                        },
+                        radarSpin: {
+                            '0%': { transform: 'rotate(0deg)' },
+                            '100%': { transform: 'rotate(360deg)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background-color: #0A0A0A;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Advanced */
+        .glass-panel {
+            background: rgba(22, 22, 22, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .glass-panel:hover {
+            border-color: rgba(59, 130, 246, 0.3);
+            background: rgba(25, 25, 30, 0.8);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px -10px rgba(0,0,0,0.5);
+        }
+
+        /* Text Gradients */
+        .text-gradient-blue {
+            background: linear-gradient(135deg, #00C6FF 0%, #007EE5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .text-gradient-gold {
+            background: linear-gradient(135deg, #FCD34D 0%, #F59E0B 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Grid Background */
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            mask-image: linear-gradient(to bottom, black 40%, transparent 100%);
+        }
+
+        /* Slack Message Style */
+        .slack-msg {
+            font-family: 'Lato', sans-serif;
+        }
+        .slack-sidebar {
+            background: #19171D;
+        }
+
+        /* RADAR ENGINE CSS */
+        .radar-container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.6; /* Plus visible */
+        }
+
+        .radar-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            border: 1.5px solid rgba(255, 255, 255, 0.08); /* Trait un peu plus épais */
+            border-radius: 50%;
+            transition: width 0.1s linear, height 0.1s linear, border-color 0.3s ease;
+        }
+        
+        .radar-scan-line {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50vw;
+            height: 4px; /* Scan plus épais */
+            background: linear-gradient(90deg, rgba(255, 46, 46, 0) 0%, rgba(255, 46, 46, 0.2) 100%);
+            transform-origin: 0% 50%;
+            border-right: 1px solid rgba(255, 46, 46, 0.5);
+            /* Animation définie via Tailwind class */
+        }
+
+        .signal-dot {
+            position: absolute;
+            width: 8px; /* Points plus gros */
+            height: 8px;
+            background-color: #FF2E2E;
+            border-radius: 50%;
+            box-shadow: 0 0 12px #FF2E2E;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="radar-container" id="radarSystem">
+        <div class="radar-circle w-0 h-0" id="c1"></div>
+        <div class="radar-circle w-0 h-0" id="c2"></div>
+        <div class="radar-circle w-0 h-0" id="c3"></div>
+        <div class="radar-circle w-0 h-0" id="c4"></div>
+        <div class="radar-scan-line animate-radar-spin"></div>
+    </div>
+
+    <div id="signalLayer"></div>
+
+    <div class="fixed inset-0 bg-grid z-0 pointer-events-none"></div>
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[500px] bg-brand-accent/10 blur-[120px] rounded-full z-0 pointer-events-none"></div>
+
+    <nav class="fixed w-full z-50 top-0 border-b border-brand-border bg-brand-black/90 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto h-16 flex items-center justify-between px-6">
+            <div class="flex items-center gap-2 font-display font-bold text-lg tracking-tight">
+                <div class="w-3 h-3 bg-brand-accent rounded-sm rotate-45"></div>
+                SIGNAL <span class="text-gray-600 text-xs font-sans font-normal ml-1">by Fluidify</span>
+            </div>
+            
+            <div class="hidden md:flex gap-8 text-sm font-medium text-gray-400">
+                <a href="#philosophy" class="hover:text-white transition">Philosophie</a>
+                <a href="#signals" class="hover:text-white transition">Les Signaux</a>
+                <a href="#postal" class="hover:text-brand-accent transition">Le Hack Postal</a>
+                <a href="#pricing" class="hover:text-white transition">Tarifs</a>
+            </div>
+            
+            <a href="#pricing" class="px-5 py-2 bg-white text-black text-xs font-bold uppercase tracking-wider hover:bg-gray-200 transition">
+                Accès Beta
+            </a>
+        </div>
+    </nav>
+
+    <header class="relative pt-32 pb-24 px-6 z-10">
+        <div class="max-w-5xl mx-auto text-center">
+            
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-brand-border bg-brand-card text-xs font-mono text-gray-400 mb-8">
+                <span class="w-2 h-2 rounded-full bg-brand-success animate-pulse"></span>
+                SYSTÈME ACTIF : 12 SOURCES CONNECTÉES
+            </div>
+
+            <h1 class="text-5xl md:text-7xl font-display font-bold tracking-tight mb-8 leading-[1.1]">
+                Arrêtez de chercher.<br>
+                <span class="text-gradient-blue">Commencez à recevoir.</span>
+            </h1>
+
+            <p class="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto mb-12 leading-relaxed">
+                Le système de détection patrimoniale pour CGP. 
+                Nous transformons le hasard (cessions, promotions, expatriations) en <span class="text-white font-semibold">science exacte</span>.
+                Arrivez au moment précis où l'argent bouge.
+            </p>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+                <a href="#pricing" class="w-full sm:w-auto px-8 py-4 bg-brand-accent hover:bg-blue-600 text-white font-bold rounded-lg transition shadow-[0_0_30px_rgba(59,130,246,0.3)] flex items-center justify-center gap-2">
+                    Activer mon radar
+                    <i class="fa-solid fa-radar"></i>
+                </a>
+                <a href="#demo" class="w-full sm:w-auto px-8 py-4 glass-panel text-white font-medium rounded-lg hover:bg-white/5 transition flex items-center justify-center gap-2">
+                    <i class="fa-brands fa-slack"></i> Voir la démo Slack
+                </a>
+            </div>
+
+            <div class="relative max-w-4xl mx-auto glass-panel rounded-xl border border-white/10 p-2 overflow-hidden shadow-2xl">
+                <div class="bg-[#1A1A1A] rounded-lg overflow-hidden relative">
+                    <div class="h-10 bg-[#2C2D30] flex items-center px-4 justify-between border-b border-black">
+                        <div class="text-white font-bold text-sm"># signal-cessions-75</div>
+                        <div class="flex gap-2">
+                            <div class="w-3 h-3 rounded-full bg-gray-600"></div>
+                            <div class="w-3 h-3 rounded-full bg-gray-600"></div>
+                        </div>
+                    </div>
+                    <div class="p-6 font-sans text-left space-y-6">
+                        <div class="flex gap-4">
+                            <div class="w-10 h-10 rounded bg-brand-accent flex items-center justify-center text-white font-bold text-xs shrink-0">S</div>
+                            <div>
+                                <div class="flex items-baseline gap-2 mb-1">
+                                    <span class="font-bold text-white">Signal Bot</span>
+                                    <span class="text-[10px] text-gray-500 bg-gray-800 px-1 rounded">APP</span>
+                                    <span class="text-xs text-gray-500">10:42 AM</span>
+                                </div>
+                                <div class="text-gray-300 text-sm bg-[#222] p-4 rounded border-l-4 border-brand-accent">
+                                    <div class="font-bold text-white mb-2">🚀 CESSION DÉTECTÉE (BODAC)</div>
+                                    <p class="mb-2">👤 <strong>Marc L.</strong> • CEO @ TechFlow SAS • Paris (75)</p>
+                                    <p class="mb-2">💰 <strong>Montant estimé :</strong> > 850k€ • Date : Hier</p>
+                                    <p class="mb-4 text-gray-400 italic">"Angle : Réinvestissement post-cession + Optimisation fiscale (Holding)"</p>
+                                    <div class="flex gap-2">
+                                        <button class="px-3 py-1 bg-[#1264A3] text-white rounded text-xs font-bold hover:bg-[#0b5c96]">Voir LinkedIn</button>
+                                        <button class="px-3 py-1 border border-gray-600 text-gray-300 rounded text-xs hover:bg-white/5">Enrichir Email</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="absolute bottom-0 left-0 w-full h-20 bg-gradient-to-t from-[#0A0A0A] to-transparent z-10"></div>
+            </div>
+        </div>
+    </header>
+
+    <section id="philosophy" class="py-24 px-6 border-t border-brand-border bg-brand-dark">
+        <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+            <div>
+                <span class="text-brand-accent font-mono text-xs tracking-widest uppercase mb-4 block">PHILOSOPHIE</span>
+                <h2 class="text-3xl md:text-5xl font-display font-bold mb-6">Ceci n'est pas du lead.<br>C'est de la chirurgie.</h2>
+                <div class="space-y-6 text-gray-400">
+                    <p>
+                        Le lead generation classique est mort. Acheter des listes froides ou scrapper LinkedIn au hasard ne fonctionne plus.
+                    </p>
+                    <p>
+                        <strong class="text-white">Signal est votre béquille chirurgicale.</strong><br>
+                        Nous ne vous envoyons pas 100 contacts. Nous vous envoyons les 3 personnes qui ont <em class="text-white">besoin</em> de vous aujourd'hui.
+                    </p>
+                </div>
+                
+                <div class="mt-8 grid grid-cols-2 gap-4">
+                    <div class="p-4 rounded bg-brand-card border border-brand-border">
+                        <div class="text-red-500 font-bold mb-1 text-sm"><i class="fa-solid fa-xmark"></i> Masse</div>
+                        <div class="text-xs text-gray-500">100 appels / jour</div>
+                    </div>
+                    <div class="p-4 rounded bg-brand-accent/10 border border-brand-accent/30">
+                        <div class="text-brand-accent font-bold mb-1 text-sm"><i class="fa-solid fa-check"></i> Précision</div>
+                        <div class="text-xs text-gray-400">3 signaux / jour</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="relative">
+                <div class="absolute -inset-4 bg-brand-accent/20 blur-2xl rounded-full opacity-50"></div>
+                <div class="glass-panel p-8 rounded-2xl relative">
+                    <h3 class="font-bold text-white mb-6 text-center">Le Timing est Tout</h3>
+                    
+                    <div class="relative pl-8 border-l border-brand-border space-y-8">
+                        <div class="relative opacity-50">
+                            <div class="absolute -left-[37px] w-4 h-4 rounded-full bg-gray-700 border-2 border-brand-black"></div>
+                            <div class="text-xs font-mono text-gray-500 mb-1">J-180</div>
+                            <div class="font-bold text-gray-400">Prospection à froid</div>
+                            <div class="text-xs text-gray-600">"Pas intéressé, rappelez-moi"</div>
+                        </div>
+                        
+                        <div class="relative">
+                            <div class="absolute -left-[39px] w-5 h-5 rounded-full bg-brand-accent border-2 border-brand-black shadow-[0_0_10px_#3B82F6]"></div>
+                            <div class="absolute -left-[39px] w-5 h-5 rounded-full bg-brand-accent animate-ping opacity-75"></div>
+                            <div class="text-xs font-mono text-brand-accent mb-1">JOUR J • SIGNAL DÉTECTÉ</div>
+                            <div class="font-bold text-white text-lg">Cession / Promotion</div>
+                            <div class="text-sm text-gray-300 mt-2 bg-brand-accent/10 p-3 rounded border-l-2 border-brand-accent">
+                                "C'est drôle que vous m'appeliez, je viens justement de..."
+                            </div>
+                        </div>
+
+                        <div class="relative opacity-50">
+                            <div class="absolute -left-[37px] w-4 h-4 rounded-full bg-gray-700 border-2 border-brand-black"></div>
+                            <div class="text-xs font-mono text-gray-500 mb-1">J+30</div>
+                            <div class="font-bold text-gray-400">Trop tard</div>
+                            <div class="text-xs text-gray-600">Déjà accompagné par un concurrent</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="signals" class="py-24 px-6 relative z-10">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-16">
+                <h2 class="text-3xl md:text-5xl font-display font-bold mb-4">5 Types de Signaux</h2>
+                <p class="text-gray-400">Nous croisons LinkedIn, BODAC, Data.gouv et l'INPI pour vous.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="glass-panel p-8 rounded-2xl md:col-span-2 relative group overflow-hidden">
+                    <div class="absolute top-0 right-0 px-3 py-1 bg-brand-accent text-white text-xs font-bold rounded-bl-lg">PERFORMANCE MAX</div>
+                    <div class="flex items-start justify-between mb-6">
+                        <div class="w-12 h-12 bg-brand-accent/20 rounded-lg flex items-center justify-center text-brand-accent text-xl"><i class="fa-solid fa-landmark"></i></div>
+                    </div>
+                    <h3 class="text-2xl font-bold text-white mb-2">Signaux Patrimoniaux</h3>
+                    <p class="text-gray-400 mb-6">Détection BODAC temps réel. Le Saint-Graal du CGP.</p>
+                    <div class="grid sm:grid-cols-2 gap-3 text-sm text-gray-300">
+                        <div class="flex items-center gap-2"><i class="fa-solid fa-check text-brand-accent"></i> Cession d'entreprise (>250k€)</div>
+                        <div class="flex items-center gap-2"><i class="fa-solid fa-check text-brand-accent"></i> Création de Holding</div>
+                        <div class="flex items-center gap-2"><i class="fa-solid fa-check text-brand-accent"></i> Changement de statut</div>
+                        <div class="flex items-center gap-2"><i class="fa-solid fa-check text-brand-accent"></i> Apport au capital</div>
+                    </div>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl group hover:border-brand-accent/50 transition">
+                    <div class="w-12 h-12 bg-white/10 rounded-lg flex items-center justify-center text-white text-xl mb-6"><i class="fa-solid fa-briefcase"></i></div>
+                    <h3 class="text-xl font-bold text-white mb-2">Carrière & Revenus</h3>
+                    <p class="text-gray-400 text-sm mb-4">Pour les cadres sup' et primo-accédants.</p>
+                    <ul class="space-y-2 text-sm text-gray-500">
+                        <li>• Promotion Interne</li>
+                        <li>• Nouvelle Embauche</li>
+                        <li>• Expatriation</li>
+                    </ul>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl group hover:border-brand-accent/50 transition">
+                    <div class="w-12 h-12 bg-purple-500/20 rounded-lg flex items-center justify-center text-purple-500 text-xl mb-6"><i class="fa-solid fa-wifi"></i></div>
+                    <h3 class="text-xl font-bold text-white mb-2">Engagement Digital</h3>
+                    <p class="text-gray-400 text-sm mb-4">Intention d'achat chaude.</p>
+                    <ul class="space-y-2 text-sm text-gray-500">
+                        <li>• Visite Site Web</li>
+                        <li>• Interaction Concurrent</li>
+                        <li>• Follow Page LinkedIn</li>
+                    </ul>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl group hover:border-brand-accent/50 transition">
+                    <div class="w-12 h-12 bg-green-500/20 rounded-lg flex items-center justify-center text-green-500 text-xl mb-6"><i class="fa-solid fa-baby-carriage"></i></div>
+                    <h3 class="text-xl font-bold text-white mb-2">Moments de Vie</h3>
+                    <p class="text-gray-400 text-sm mb-4">Les grands changements.</p>
+                    <ul class="space-y-2 text-sm text-gray-500">
+                        <li>• Premier CDI</li>
+                        <li>• Sortie d'études Top 5</li>
+                        <li>• Déménagement</li>
+                    </ul>
+                </div>
+
+                <div class="glass-panel p-8 rounded-2xl group hover:border-brand-accent/50 transition">
+                    <div class="w-12 h-12 bg-yellow-500/20 rounded-lg flex items-center justify-center text-yellow-500 text-xl mb-6"><i class="fa-solid fa-filter"></i></div>
+                    <h3 class="text-xl font-bold text-white mb-2">Segmentation Pure</h3>
+                    <p class="text-gray-400 text-sm mb-4">Ciblage statutaire.</p>
+                    <ul class="space-y-2 text-sm text-gray-500">
+                        <li>• Détenteurs SCI</li>
+                        <li>• Professions Libérales</li>
+                        <li>• Holdings existantes</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="postal" class="py-24 px-6 border-y border-brand-border bg-[#050505] relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-1/2 h-full bg-brand-accent/5 skew-x-12"></div>
+
+        <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-center relative z-10">
+            <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-brand-warning/10 border border-brand-warning/20 text-brand-warning text-xs font-bold mb-6">
+                    <i class="fa-solid fa-lock"></i> RGPD COMPLIANT
+                </div>
+                <h2 class="text-4xl font-display font-bold mb-6">L'Arme Secrète :<br>Le Courrier Automatisé</h2>
+                <p class="text-gray-400 text-lg mb-6">
+                    Le digital est saturé. La boîte aux lettres est vide.
+                </p>
+                <ul class="space-y-6">
+                    <li class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold shrink-0">1</div>
+                        <div>
+                            <h4 class="font-bold text-white">Détection & Impression</h4>
+                            <p class="text-sm text-gray-500">Dès le signal, notre robot imprime une lettre personnalisée à votre nom.</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold shrink-0">2</div>
+                        <div>
+                            <h4 class="font-bold text-white">QR Code Tracké</h4>
+                            <p class="text-sm text-gray-500">Le courrier contient un QR Code unique redirigeant vers une page de prise de contact.</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center font-bold shrink-0">3</div>
+                        <div>
+                            <h4 class="font-bold text-white">Notification d'Ouverture</h4>
+                            <p class="text-sm text-gray-500">Le prospect scanne ? Vous êtes notifié sur Slack instantanément. C'est un lead chaud.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="relative">
+                <div class="glass-panel p-8 rounded-xl border border-white/10 rotate-3 hover:rotate-0 transition duration-500 max-w-sm mx-auto bg-white text-black">
+                    <div class="flex justify-between items-start mb-8 border-b border-gray-200 pb-4">
+                        <div class="w-10 h-10 bg-gray-200 rounded"></div> <div class="text-right text-[10px] text-gray-500">
+                            Paris, le 08/02/2026<br>
+                            Personnel & Confidentiel
+                        </div>
+                    </div>
+                    <div class="space-y-4 mb-8">
+                        <div class="h-2 w-1/3 bg-gray-200 rounded"></div>
+                        <div class="h-2 w-full bg-gray-200 rounded"></div>
+                        <div class="h-2 w-full bg-gray-200 rounded"></div>
+                        <div class="h-2 w-2/3 bg-gray-200 rounded"></div>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded border border-dashed border-gray-400 flex items-center gap-4">
+                        <div class="w-16 h-16 bg-black flex items-center justify-center text-white text-xs">QR</div>
+                        <div class="text-xs text-gray-600">
+                            <strong>M. Dupont,</strong><br>
+                            Scannez pour accéder à votre audit privé.
+                        </div>
+                    </div>
+                    <div class="absolute -right-12 top-1/2 bg-[#1A1A1A] text-white p-4 rounded-lg shadow-xl border border-brand-accent animate-pulse">
+                        <div class="flex items-center gap-2 mb-1">
+                            <i class="fa-brands fa-slack text-brand-accent"></i>
+                            <span class="text-xs font-bold">NOUVEAU SCAN</span>
+                        </div>
+                        <div class="text-xs text-gray-400">Jean D. vient de scanner votre courrier.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="pricing" class="py-24 px-6 relative z-10">
+        <div class="max-w-xl mx-auto text-center mb-10">
+            <h2 class="text-4xl font-bold mb-4">Nos plans</h2>
+            <p class="text-gray-400">Pas d'abonnement captif. Payez ce que vous consommez.</p>
+        </div>
+
+        <div class="max-w-md mx-auto">
+            <div class="glass-panel p-1 rounded-2xl bg-gradient-to-b from-brand-border to-brand-black">
+                <div class="bg-brand-dark rounded-xl p-8 text-center relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-brand-accent to-transparent"></div>
+                    
+                    <h3 class="text-xl font-bold text-white mb-2">Offre de Lancement</h3>
+                    <div class="flex items-baseline justify-center gap-1 mb-6">
+                        <span class="text-5xl font-bold text-white tracking-tight">99€</span>
+                        <span class="text-gray-500">/ mois</span>
+                    </div>
+
+                    <div class="space-y-4 text-left text-sm text-gray-300 mb-8 px-4">
+                        <div class="flex justify-between items-center py-2 border-b border-white/5">
+                            <span>Crédits Inclus</span>
+                            <span class="font-bold text-white">100 / mois</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-white/5">
+                            <span>Sources</span>
+                            <span class="font-bold text-white">12 (BODAC, LinkedIn...)</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-white/5">
+                            <span>Support</span>
+                            <span class="font-bold text-white">Slack Dédié</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-b border-white/5">
+                            <span>Engagement</span>
+                            <span class="font-bold text-brand-success">Aucun (Stop quand vous voulez)</span>
+                        </div>
+                    </div>
+
+                    <a href="#" class="block w-full py-4 bg-white text-black font-bold uppercase tracking-wider rounded hover:bg-gray-200 transition mb-4">
+                        Démarrer l'essai (14 jours)
+                    </a>
+                    <p class="text-xs text-gray-600">
+                        Crédits non utilisés = Reportés au mois suivant.<br>
+                        Satisfait ou remboursé.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="py-12 border-t border-brand-border bg-brand-black relative z-10">
+        <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center text-xs text-gray-600 font-sans">
+            <div>SIGNAL v1.0 • FLUIDIFY INC.</div>
+            <div class="flex gap-6 mt-4 md:mt-0">
+                <a href="#" class="hover:text-white">Mentions Légales</a>
+                <a href="#" class="hover:text-white">Confidentialité</a>
+                <a href="#" class="hover:text-white">Support</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const radarContainer = document.getElementById('radarSystem');
+            const signalLayer = document.getElementById('signalLayer');
+            const circles = [
+                document.getElementById('c1'),
+                document.getElementById('c2'),
+                document.getElementById('c3'),
+                document.getElementById('c4')
+            ];
+            
+            // --- CONFIGURATION ---
+            const SIGNAL_COUNT = 12;
+            const signals = [];
+            const signalNames = [
+                "HOLDING CRÉÉE", "CESSION 1.2M€", "RECRUTEMENT CFO", 
+                "LEVÉE SERIE A", "INTENTION D'ACHAT", "VISITE TARIFS", 
+                "SOCIAL SPIKE", "EXPATRIATION", "PROMO INTERNE",
+                "FUSION ACQ", "VENTE IMMO", "CHANGEMENT STATUT"
+            ];
+
+            // --- GENERATION DES SIGNAUX ---
+            for(let i=0; i<SIGNAL_COUNT; i++) {
+                // Création du point
+                const dot = document.createElement('div');
+                dot.classList.add('signal-dot');
+                dot.classList.add('animate-pulse-fast'); // Clignotement
+                
+                // Position aléatoire (mais centrée autour du radar)
+                const angle = Math.random() * Math.PI * 2;
+                // Rayon entre 15% et 45% de la largeur d'écran
+                const radius = 15 + Math.random() * 30; 
+                
+                dot.style.left = `calc(50% + ${Math.cos(angle) * radius}vw)`;
+                dot.style.top = `calc(50% + ${Math.sin(angle) * radius}vh)`;
+                
+                // Label Tech (optionnel si tu veux qu'il apparaisse)
+                /*
+                const label = document.createElement('div');
+                label.className = "absolute left-4 top-[-2px] text-[9px] text-white/80 whitespace-nowrap font-mono opacity-0 transition-opacity duration-300 pointer-events-none";
+                label.innerHTML = `<span class="text-brand-red">●</span> ${signalNames[i % signalNames.length]}`;
+                dot.appendChild(label);
+                */
+
+                // Ajout au DOM
+                signalLayer.appendChild(dot);
+                
+                // Stockage pour manipulation au scroll
+                signals.push({ el: dot, radius: radius });
+            }
+
+            // --- SCROLL HANDLER (Optimisé pour réactivité) ---
+            let ticking = false;
+
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    window.requestAnimationFrame(() => {
+                        updateRadar();
+                        ticking = false;
+                    });
+                    ticking = true;
+                }
+            });
+
+            function updateRadar() {
+                const scrollY = window.scrollY;
+                const windowHeight = window.innerHeight;
+                // Sensibilité : on atteint le max d'effet après avoir scrollé 40% de la hauteur d'écran
+                const scrollPercent = Math.min(scrollY / (windowHeight * 0.4), 1);
+
+                // 1. Expansion des cercles (Plus subtile mais plus large)
+                const baseSize = 10; // min size vw
+                
+                circles.forEach((circle, index) => {
+                    const offset = index * 12; // Ecart entre cercles
+                    const growth = scrollPercent * 80; // Facteur d'agrandissement
+                    const size = baseSize + offset + growth;
+                    
+                    circle.style.width = `${size}vw`;
+                    circle.style.height = `${size}vw`;
+                    // L'opacité augmente avec le scroll
+                    circle.style.borderColor = `rgba(255, 255, 255, ${0.05 + (scrollPercent * 0.15)})`;
+                });
+
+                // 2. Révélation des signaux (Plus rapide)
+                signals.forEach(sig => {
+                    // Seuil d'apparition basé sur la distance au centre
+                    // Plus on scrolle, plus on voit loin
+                    const threshold = (sig.radius - 10) / 40; 
+                    
+                    if (scrollPercent > threshold) {
+                        sig.el.style.opacity = 1;
+                    } else {
+                        sig.el.style.opacity = 0;
+                    }
+                });
+            }
+            
+            // Init
+            updateRadar();
+        });
+    </script>
+
+</body>
+</html>
